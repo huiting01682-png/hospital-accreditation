@@ -16,18 +16,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "output" / "accreditation_checklist.xlsx"
 
 # 條文本身的欄位（來自條文檔）
-STANDARD_COLS = ["篇", "章", "條號", "條文名稱", "條文類別", "評量項目"]
+STANDARD_COLS = ["篇", "章", "條號", "條文名稱", "條文類別", "評量項目", "備註"]
 # 各單位追蹤填寫的欄位
 TRACK_COLS = ["負責單位", "聯絡人", "佐證資料", "自評等級", "進度",
               "預計完成日", "委員建議事項", "待改善事項", "更新日期"]
 COLS = STANDARD_COLS + TRACK_COLS
-WIDTHS = {"篇": 12, "章": 18, "條號": 10, "條文名稱": 30, "條文類別": 10, "評量項目": 50,
+WIDTHS = {"篇": 12, "章": 18, "條號": 10, "條文名稱": 30, "條文類別": 14, "評量項目": 50, "備註": 40,
           "負責單位": 14, "聯絡人": 10, "佐證資料": 30, "自評等級": 10, "進度": 10,
           "預計完成日": 12, "委員建議事項": 36, "待改善事項": 30, "更新日期": 12}
 
-GRADES = ["優良", "符合", "待改善", "不適用"]
+# 115 年度基準凡例的評量等級只有「符合、待改善」；「免評」供可免評條文使用
+GRADES = ["符合", "待改善", "免評"]
 PROGRESS = ["未開始", "進行中", "已完成", "需協助"]
-CATEGORIES = ["必要", "重點", "可免評", "試評", "一般"]
+# 115 年度基準的條文分類，同一條可同時屬於多類；「一般」為基準未加註記的條文
+CATEGORIES = ["一般", "可免評", "必要", "必要、可免評", "重點",
+              "試評、必要", "試評、必要、可免評", "試評、重點"]
 
 INK, NAVY, SLATE = "1B2559", "2E5B8F", "5A6478"
 MINT, AMBER, CORAL = "0E8A63", "D97706", "E63946"
@@ -56,6 +59,9 @@ def header(ws, cols, fill):
 def build():
     standards = read_csv(ROOT / "data" / "standards.csv")
     units = [r["負責單位"] for r in read_csv(ROOT / "data" / "units.csv") if r["負責單位"].strip()]
+    unknown = {r["條文類別"] for r in standards} - set(CATEGORIES)
+    if unknown:
+        raise SystemExit(f"standards.csv 有未定義的條文類別：{unknown}")
     nrows = max(len(standards), 1) + 300  # 預留空白列供手動新增
     last = nrows + 1
 
